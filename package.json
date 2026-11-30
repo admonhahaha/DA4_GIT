@@ -1,0 +1,12 @@
+{
+  "name": "novameet",
+  "version": "1.0.0",
+  "description": "NovaMeet — Hệ thống họp trực tuyến thời gian thực (WebRTC + WebSocket + SQLite)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node server/index.mjs"
+  }
+}

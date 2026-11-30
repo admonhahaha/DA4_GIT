@@ -1,0 +1,133 @@
+/* =====================================================================
+   REFINED SPRING MOTION, STAGGERED ENTRANCES & CAMERA FILTERS
+   ===================================================================== */
+
+@keyframes viewSpringIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.992);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+.view-enter {
+  animation: viewSpringIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Staggered Card Entrances */
+@keyframes cardRise {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.stagger-1 { animation: cardRise 360ms cubic-bezier(0.22, 1, 0.36, 1) 30ms both; }
+.stagger-2 { animation: cardRise 360ms cubic-bezier(0.22, 1, 0.36, 1) 75ms both; }
+.stagger-3 { animation: cardRise 360ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both; }
+.stagger-4 { animation: cardRise 360ms cubic-bezier(0.22, 1, 0.36, 1) 165ms both; }
+
+/* Modal Backdrop & Spring Card */
+@keyframes backdropFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.modal-backdrop {
+  animation: backdropFade 200ms ease-out both;
+}
+
+@keyframes modalPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.93) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+.modal-pop {
+  animation: modalPop 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Toast Slide & Spring */
+@keyframes toastSlide {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+.toast-enter {
+  animation: toastSlide 280ms cubic-bezier(0.34, 1.45, 0.64, 1) both;
+}
+
+/* Theme Icon Micro-Rotation */
+@keyframes themeSpin {
+  0% { transform: rotate(-75deg) scale(0.72); opacity: 0.4; }
+  100% { transform: rotate(0deg) scale(1); opacity: 1; }
+}
+.theme-icon-anim svg {
+  animation: themeSpin 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Progress Bar Grow */
+@keyframes barGrow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.bar-fill {
+  transform-origin: left center;
+  animation: barGrow 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Floating Emoji Reaction */
+@keyframes floatUp {
+  0% { transform: translateY(8px) scale(0.75); opacity: 0; }
+  15% { transform: translateY(0) scale(1.08); opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: translateY(-145px) scale(1.22); opacity: 0; }
+}
+.floating-reaction {
+  animation: floatUp 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Speaking Harmonic Ring */
+@keyframes speakingPulse {
+  0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.52); }
+  70% { box-shadow: 0 0 0 14px rgba(59, 130, 246, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+}
+.speaking-pulse {
+  animation: speakingPulse 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Subtle Live Dot Breathing */
+@keyframes liveDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.86); }
+}
+.live-dot {
+  animation: liveDot 2.2s ease-in-out infinite;
+}
+
+.voice-bar {
+  transition: height 75ms ease-out;
+}
+
+/* Camera Video Filters */
+.fx-none { filter: none; }
+.fx-blur { filter: blur(4px) contrast(1.04); }
+.fx-studio { filter: brightness(1.10) contrast(1.06) saturate(1.12); }
+.fx-warm { filter: sepia(0.16) brightness(1.05) saturate(1.14); }
+.fx-mono { filter: grayscale(1) contrast(1.12); }

@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaMeet — Hệ Thống Họp Trực Tuyến Thời Gian Thực</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('novameet_theme') || 'auto';
+      var dark = t === 'dark' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) document.documentElement.classList.add('dark');
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/css/liquid-glass.css" />
+  <link rel="stylesheet" href="/css/animations.css" />
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- TOP LIQUID GLASS HEADER (Chỉ hiển thị khi đã đăng nhập) -->
+  <header id="app-header" class="hidden sticky top-0 px-3 sm:px-5 pt-2.5 pb-1">
+    <div class="glass rounded-2xl h-13 px-3.5 sm:px-5 py-2 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shrink-0 shadow-md shadow-blue-500/30">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+          </svg>
+        </div>
+        <div class="truncate">
+          <div class="font-bold text-sm tracking-tight text-slate-900 leading-none flex items-center gap-1.5">
+            <span>NovaMeet</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-blue-600/10 text-[10px] font-semibold text-blue-600 tracking-normal">Workspace</span>
+          </div>
+          <div class="text-[11px] text-slate-500 mt-0.5 hidden sm:block">Hội nghị truyền hình trực tuyến bảo mật</div>
+        </div>
+      </div>
+
+      <nav class="glass-nav flex items-center gap-1 p-1 rounded-full text-xs">
+        <button onclick="go('dash')" id="n-dash" class="glass-nav-btn px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Tổng quan</span>
+        </button>
+        <button onclick="go('lobby')" id="n-lobby" class="glass-nav-btn px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+          <span>Thiết bị</span>
+        </button>
+        <button onclick="go('room')" id="n-room" class="glass-nav-btn px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          <span>Phòng họp</span>
+          <span id="nav-room-dot" class="hidden w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button id="theme-toggle-btn" onclick="cycleTheme()" class="glass-pill w-9 h-9 rounded-full flex items-center justify-center text-slate-700 cursor-pointer shrink-0" title="Đổi giao diện Sáng / Tối"></button>
+
+        <div class="relative">
+          <button onclick="toggleAccountMenu(event)" class="glass-pill rounded-full pl-1.5 pr-3 py-1 flex items-center gap-2 cursor-pointer text-xs">
+            <div class="relative">
+              <div id="hdr-avatar" class="w-7 h-7 rounded-full bg-blue-600 text-[11px] font-bold text-white flex items-center justify-center overflow-hidden bg-cover bg-center">NM</div>
+              <span id="hdr-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white absolute -bottom-0.5 -right-0.5"></span>
+            </div>
+            <div class="text-left hidden md:block leading-tight">
+              <div id="hdr-name" class="font-semibold text-slate-800 max-w-[130px] truncate">Tài khoản</div>
+              <div id="hdr-role" class="text-[10px] text-slate-500">Trực tuyến</div>
+            </div>
+          </button>
+
+          <!-- Account Popover -->
+          <div id="account-menu" class="hidden modal-pop absolute right-0 mt-2.5 w-72 rounded-2xl p-2 text-xs">
+            <div class="p-2.5 border-b border-slate-200/60 flex items-center gap-3">
+              <div id="menu-avatar" class="w-10 h-10 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center overflow-hidden bg-cover bg-center shrink-0">NM</div>
+              <div class="min-w-0">
+                <div id="menu-name" class="font-bold text-slate-900 truncate">Tài khoản</div>
+                <div id="menu-email" class="text-[11px] text-slate-500 truncate"></div>
+              </div>
+            </div>
+
+            <div class="p-2 border-b border-slate-200/60">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1.5 mb-1.5">Trạng thái</div>
+              <div class="grid grid-cols-2 gap-1">
+                <button onclick="setPresence('online')" class="px-2 py-1.5 rounded-lg hover:bg-white/70 flex items-center gap-1.5 text-slate-700 cursor-pointer"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Trực tuyến</button>
+                <button onclick="setPresence('busy')" class="px-2 py-1.5 rounded-lg hover:bg-white/70 flex items-center gap-1.5 text-slate-700 cursor-pointer"><span class="w-2 h-2 rounded-full bg-red-500"></span>Đang họp</button>
+                <button onclick="setPresence('dnd')" class="px-2 py-1.5 rounded-lg hover:bg-white/70 flex items-center gap-1.5 text-slate-700 cursor-pointer"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Không làm phiền</button>
+                <button onclick="setPresence('away')" class="px-2 py-1.5 rounded-lg hover:bg-white/70 flex items-center gap-1.5 text-slate-700 cursor-pointer"><span class="w-2 h-2 rounded-full bg-slate-400"></span>Tạm vắng</button>
+              </div>
+            </div>
+
+            <div class="p-2 border-b border-slate-200/60">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1.5 mb-1.5">Giao diện</div>
+              <div class="grid grid-cols-3 gap-1">
+                <button id="th-light" onclick="setTheme('light')" class="px-2 py-1.5 rounded-lg text-slate-700 cursor-pointer text-center">Sáng</button>
+                <button id="th-dark" onclick="setTheme('dark')" class="px-2 py-1.5 rounded-lg text-slate-700 cursor-pointer text-center">Tối</button>
+                <button id="th-auto" onclick="setTheme('auto')" class="px-2 py-1.5 rounded-lg text-slate-700 cursor-pointer text-center">Tự động</button>
+              </div>
+            </div>
+
+            <div class="p-1 space-y-0.5">
+              <button onclick="openAccountModal('profile')" class="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/70 text-slate-700 font-medium cursor-pointer">Hồ sơ &amp; Ảnh đại diện</button>
+              <button onclick="openAccountModal('security')" class="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/70 text-slate-700 font-medium cursor-pointer">Bảo mật &amp; Phiên đăng nhập</button>
+              <button onclick="openAccountModal('switch')" class="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/70 text-slate-700 font-medium cursor-pointer">Chuyển đổi tài khoản</button>
+              <div class="my-1 border-t border-slate-200/60"></div>
+              <button onclick="logoutAccount()" class="w-full text-left px-2.5 py-2 rounded-xl hover:bg-red-50/80 text-red-600 font-semibold cursor-pointer">Đăng xuất</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast" class="hidden toast-enter fixed top-18 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full text-slate-800 text-xs font-semibold flex items-center gap-2.5">
+    <span class="w-2 h-2 rounded-full bg-blue-600 live-dot"></span>
+    <span id="toast-text"></span>
+  </div>
+
+  <!-- VIEW 1: STANDALONE AUTH SCREEN -->
+  <section id="v-auth" class="view-enter flex-1 flex items-center justify-center p-4 relative">
+    <div class="w-full max-w-md glass-strong rounded-3xl p-7 space-y-5">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 mb-2.5">
+            <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-sm shadow-blue-500/30">
+              <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+              </svg>
+            </div>
+            <span class="font-bold text-sm text-slate-900">NovaMeet <span class="text-xs font-medium text-blue-600">Workplace</span></span>
+          </div>
+          <h1 id="auth-title" class="text-xl font-bold text-slate-900">Đăng nhập hệ thống</h1>
+          <p class="text-xs text-slate-500 mt-1">Kết nối phòng họp trực tuyến thời gian thực và đồng bộ dữ liệu.</p>
+        </div>
+        <button id="auth-theme-btn" type="button" onclick="cycleTheme()" class="glass-pill w-9 h-9 rounded-full flex items-center justify-center text-slate-700 cursor-pointer shrink-0" title="Đổi giao diện Sáng / Tối"></button>
+      </div>
+
+      <form onsubmit="submitAuth(event)" class="space-y-3.5 text-sm">
+        <div id="reg-fields" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên</label>
+            <input id="auth-fullname" type="text" placeholder="Nhập họ và tên" class="glass-input w-full px-3.5 py-2 rounded-xl" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Mã định danh</label>
+              <input id="auth-mssv" type="text" placeholder="Nhập mã số cá nhân" class="glass-input w-full px-3.5 py-2 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Đơn vị / Nhóm</label>
+              <input id="auth-dept" type="text" placeholder="Nhập phòng ban hoặc lớp" class="glass-input w-full px-3.5 py-2 rounded-xl" />
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Email đăng nhập</label>
+          <input id="auth-email" type="email" autocomplete="username" required placeholder="Nhập địa chỉ email" class="glass-input w-full px-3.5 py-2 rounded-xl" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Mật khẩu</label>
+          <input id="auth-pw" type="password" autocomplete="current-password" required placeholder="Nhập mật khẩu" class="glass-input w-full px-3.5 py-2 rounded-xl" />
+        </div>
+        <label id="remember-row" class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+          <input id="auth-remember" type="checkbox" checked class="accent-blue-600" />
+          Duy trì đăng nhập cho lần truy cập sau trên thiết bị này
+        </label>
+        <button type="submit" id="auth-submit-btn" class="btn-primary w-full py-2.5 rounded-xl font-semibold cursor-pointer">
+          Đăng nhập
+        </button>
+      </form>
+
+      <div class="pt-3 border-t border-slate-200/60 text-center text-xs text-slate-500">
+        <span id="auth-switch-label">Chưa có tài khoản?</span>
+        <button onclick="toggleAuthMode()" id="auth-switch-btn" class="text-blue-600 font-semibold ml-1 cursor-pointer">Đăng ký mới</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 2: DASHBOARD -->
+  <section id="v-dash" class="hidden view-enter flex-1 max-w-6xl w-full mx-auto p-4 sm:p-5 space-y-5">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="glass glass-card-interactive stagger-1 rounded-2xl p-4 flex items-start justify-between">
+        <div>
+          <div class="text-xs font-medium text-slate-500">Tổng phiên họp</div>
+          <div id="kpi-total" class="text-2xl font-bold text-slate-900 mt-1.5 tabular-nums tracking-tight">0</div>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-slate-900/5 border border-slate-900/10 flex items-center justify-center text-slate-700 shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+        </div>
+      </div>
+      <div class="glass glass-card-interactive stagger-2 rounded-2xl p-4 flex items-start justify-between">
+        <div>
+          <div class="text-xs font-medium text-slate-500">Tổng thời lượng</div>
+          <div id="kpi-mins" class="text-2xl font-bold text-blue-600 mt-1.5 tabular-nums tracking-tight">0 phút</div>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-center text-blue-600 shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/></svg>
+        </div>
+      </div>
+      <div class="glass glass-card-interactive stagger-3 rounded-2xl p-4 flex items-start justify-between">
+        <div>
+          <div class="text-xs font-medium text-slate-500">TB người tham dự</div>
+          <div id="kpi-avg" class="text-2xl font-bold text-emerald-600 mt-1.5 tabular-nums tracking-tight">0 người</div>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </div>
+      </div>
+      <div class="glass glass-card-interactive stagger-4 rounded-2xl p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">Lịch họp sắp tới</span>
+          <div class="w-7 h-7 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-600">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path stroke-linecap="round" d="M16 2v4M8 2v4M3 10h18"/></svg>
+          </div>
+        </div>
+        <div class="flex items-center justify-between mt-1">
+          <span id="kpi-sched" class="text-2xl font-bold text-indigo-600 tabular-nums tracking-tight">0</span>
+          <button onclick="openScheduleModal()" class="glass-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold text-blue-700 cursor-pointer">+ Lên lịch</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <form onsubmit="createRoomFromDash(event)" class="lg:col-span-5 glass glass-card-interactive rounded-3xl p-5 space-y-3.5">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Tạo phòng họp ngay</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Khởi tạo mã phòng mới kèm mật khẩu và phòng chờ phê duyệt</p>
+        </div>
+        <input id="new-room-title" type="text" placeholder="Nhập chủ đề cuộc họp..." class="glass-input w-full px-3.5 py-2 rounded-xl text-sm" />
+        <input id="new-room-pass" type="password" placeholder="Nhập mật khẩu phòng (không bắt buộc)" class="glass-input w-full px-3.5 py-2 rounded-xl text-sm" />
+        <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+          <input id="new-room-approval" type="checkbox" checked class="accent-blue-600" />
+          Bật phòng chờ phê duyệt thành viên
+        </label>
+        <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-xs font-semibold cursor-pointer">
+          Khởi tạo &amp; Kiểm tra thiết bị
+        </button>
+      </form>
+
+      <form onsubmit="joinRoomFromDash(event)" class="lg:col-span-3 glass glass-card-interactive rounded-3xl p-5 flex flex-col justify-between space-y-3.5">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Tham gia nhanh</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Nhập mã phòng hoặc dán liên kết mời</p>
+        </div>
+        <div class="space-y-2.5">
+          <input id="join-input" type="text" placeholder="Nhập mã phòng hoặc liên kết mời" class="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono" />
+          <button type="submit" class="glass-pill w-full py-2.5 rounded-xl text-slate-900 text-xs font-semibold cursor-pointer">
+            Vào phòng chờ &rarr;
+          </button>
+        </div>
+      </form>
+
+      <div class="lg:col-span-4 glass glass-card-interactive rounded-3xl p-5 flex flex-col justify-between space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-900">Lịch họp sắp tới</h2>
+          <button onclick="openScheduleModal()" class="text-xs font-semibold text-blue-600 hover:underline cursor-pointer">+ Tạo lịch</button>
+        </div>
+        <div id="schedule-list" class="space-y-2 text-xs max-h-44 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-4 glass rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900">Phân bổ thời lượng</h3>
+          <span class="text-[11px] text-slate-500">Phút</span>
+        </div>
+        <div id="history-chart" class="space-y-3 text-xs"></div>
+      </div>
+
+      <div class="lg:col-span-8 glass rounded-3xl overflow-hidden flex flex-col">
+        <div class="px-5 py-3.5 border-b border-white/60 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="text-sm font-bold text-slate-900">Thống kê lịch sử</h3>
+            <div class="flex items-center gap-1">
+              <button id="hf-all" onclick="setHistoryFilter('all')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer text-[11px]">Tất cả</button>
+              <button id="hf-active" onclick="setHistoryFilter('active')" class="glass-pill px-2.5 py-1 rounded-lg text-slate-600 cursor-pointer text-[11px]">Đang mở</button>
+              <button id="hf-ended" onclick="setHistoryFilter('ended')" class="glass-pill px-2.5 py-1 rounded-lg text-slate-600 cursor-pointer text-[11px]">Đã đóng</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 text-xs flex-wrap">
+            <input id="history-search" oninput="renderHistory()" type="text" placeholder="Tìm cuộc họp..." class="glass-input px-3 py-1.5 rounded-xl" />
+            <button onclick="exportHistoryCsv()" class="glass-pill px-3 py-1.5 rounded-xl text-slate-700 font-semibold cursor-pointer">Xuất CSV</button>
+            <button onclick="resetDemoDataset()" class="glass-pill px-3 py-1.5 rounded-xl text-blue-700 font-semibold cursor-pointer" title="Khôi phục bộ phòng họp, lịch họp và bình chọn mẫu">Dữ liệu mẫu</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="text-slate-500 border-b border-white/60 bg-white/30">
+              <tr>
+                <th class="py-2.5 px-4 font-semibold">Chủ đề</th>
+                <th class="px-3 font-semibold">Mã phòng</th>
+                <th class="px-3 font-semibold">Thời lượng</th>
+                <th class="px-3 font-semibold">Tham dự</th>
+                <th class="px-4 text-right font-semibold">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody" class="divide-y divide-white/50"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: PRE-JOIN LOBBY -->
+  <section id="v-lobby" class="hidden view-enter flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 flex items-center">
+    <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-7 glass rounded-3xl overflow-hidden">
+        <div class="aspect-video bg-slate-900/90 relative flex items-center justify-center overflow-hidden m-2.5 rounded-2xl">
+          <video id="lobby-video" autoplay muted playsinline class="hidden w-full h-full object-cover"></video>
+          <div id="lobby-placeholder" class="text-center space-y-2.5 p-6">
+            <div id="lobby-avatar" class="w-20 h-20 mx-auto rounded-full bg-blue-600 text-white flex items-center justify-center text-2xl font-bold overflow-hidden bg-cover bg-center shadow-lg">NM</div>
+            <div class="text-xs text-slate-200 font-semibold" id="lobby-cam-status">Camera đang tắt</div>
+            <p class="text-[11px] text-slate-400">Kiểm tra Camera, Micro và Hiệu ứng trước khi vào họp.</p>
+          </div>
+
+          <div class="absolute top-3 left-3 glass-strong px-3 py-1 rounded-full flex items-center gap-2 text-[11px] text-slate-800">
+            <span id="lobby-mic-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span class="font-semibold">Micro</span>
+            <div class="w-16 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+              <div id="lobby-mic-bar" style="width:0%" class="h-full bg-emerald-500 transition-all duration-75"></div>
+            </div>
+          </div>
+
+          <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2.5">
+            <button onclick="toggleMic()" id="lobby-mic-btn" class="glass-strong h-10 px-4 rounded-full text-slate-800 text-xs font-semibold flex items-center gap-2 cursor-pointer transition hover:scale-105">
+              <span id="lobby-mic-icon"></span><span id="lobby-mic-txt">Bật Micro</span>
+            </button>
+            <button onclick="toggleCam()" id="lobby-cam-btn" class="glass-strong h-10 px-4 rounded-full text-slate-800 text-xs font-semibold flex items-center gap-2 cursor-pointer transition hover:scale-105">
+              <span id="lobby-cam-icon"></span><span id="lobby-cam-txt">Bật Camera</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="px-4 pb-4 pt-1 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div>
+            <label class="block text-slate-600 mb-1 font-medium">Micro</label>
+            <select id="sel-mic" onchange="onDeviceSelectChange('audio')" class="glass-input w-full px-2.5 py-1.5 rounded-xl text-slate-800"><option value="">Mặc định</option></select>
+          </div>
+          <div>
+            <label class="block text-slate-600 mb-1 font-medium">Loa / Tai nghe</label>
+            <div class="flex gap-1.5">
+              <select id="sel-spk" class="glass-input flex-1 min-w-0 px-2 py-1.5 rounded-xl text-slate-800"><option value="">Mặc định</option></select>
+              <button type="button" onclick="testSpeakerTone()" class="glass-pill px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer">Thử</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-600 mb-1 font-medium">Camera</label>
+            <select id="sel-cam" onchange="onDeviceSelectChange('video')" class="glass-input w-full px-2.5 py-1.5 rounded-xl text-slate-800"><option value="">Mặc định</option></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 glass rounded-3xl p-6 space-y-4">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-full bg-blue-600/10 text-blue-700 font-mono text-xs font-semibold" id="lobby-code">Kiểm tra thiết bị</span>
+          <h2 id="lobby-title" class="text-xl font-bold text-slate-900 mt-1.5">Thiết lập Âm thanh &amp; Hình ảnh</h2>
+          <p id="lobby-room-notice" class="text-xs text-slate-500 mt-1">Thiết lập âm thanh, hình ảnh và hiệu ứng trước khi tham gia.</p>
+        </div>
+
+        <!-- Room Code Input when entering Lobby without a selected room -->
+        <div id="lobby-code-picker" class="hidden space-y-1.5 text-xs">
+          <label class="block font-medium text-slate-700">Mã phòng muốn tham gia (để trống nếu muốn tạo phòng mới)</label>
+          <input id="lobby-target-code" type="text" oninput="onLobbyTargetCodeInput(this.value)" placeholder="Nhập mã phòng hoặc dán liên kết mời..." class="glass-input w-full px-3 py-2 rounded-xl font-mono" />
+        </div>
+
+        <!-- Room Passcode Verification Box (hiển thị khi phòng có mật khẩu) -->
+        <div id="lobby-pass-box" class="hidden space-y-1.5 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs">
+          <label class="block font-semibold text-amber-800">Phòng yêu cầu mật khẩu bảo vệ</label>
+          <input id="lobby-pass-input" type="password" placeholder="Nhập mật khẩu phòng họp..." class="glass-input w-full px-3 py-2 rounded-xl" />
+        </div>
+
+        <div class="space-y-3 text-xs bg-white/45 border border-white/80 rounded-2xl p-4">
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-slate-700 font-medium">Lọc tạp âm &amp; khử vọng</span>
+            <input id="opt-noise" type="checkbox" checked onchange="onAudioProcessingChange()" class="accent-blue-600" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-slate-700 font-medium">Lật gương Camera</span>
+            <input id="opt-mirror" type="checkbox" checked onchange="applyVideoTransforms()" class="accent-blue-600" />
+          </label>
+          <div class="flex items-center justify-between pt-2 border-t border-white/60">
+            <span class="text-slate-700 font-medium">Hiệu ứng Camera</span>
+            <select id="opt-fx" onchange="setCameraEffect(this.value)" class="glass-input px-2.5 py-1 rounded-lg text-slate-700">
+              <option value="fx-none">Tự nhiên</option>
+              <option value="fx-blur">Làm mờ hậu cảnh</option>
+              <option value="fx-studio">Ánh sáng Studio</option>
+              <option value="fx-warm">Tông ấm công sở</option>
+              <option value="fx-mono">Đen trắng cổ điển</option>
+            </select>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-700 font-medium">Chất lượng Video</span>
+            <select id="opt-quality" onchange="onDeviceSelectChange('video')" class="glass-input px-2.5 py-1 rounded-lg text-slate-700">
+              <option value="720">HD 720p</option>
+              <option value="480">SD 480p</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <button id="lobby-enter-btn" onclick="enterRoomFromLobby()" class="btn-primary w-full py-2.5 rounded-2xl font-semibold text-sm cursor-pointer">
+            Tham gia phòng họp
+          </button>
+          <button onclick="go('dash')" class="glass-pill w-full py-2 rounded-2xl text-xs font-semibold text-slate-600 cursor-pointer">
+            Quay lại Tổng quan
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: ACTIVE MEETING ROOM -->
+  <section id="v-room" class="hidden view-enter flex-1 flex flex-col min-h-0 px-3 sm:px-5 pb-3 pt-2 gap-3">
+    <!-- Empty Room Gate (Khi chưa tham gia hoặc vừa rời / kết thúc phòng họp) -->
+    <div id="room-empty-state" class="flex-1 flex items-center justify-center p-4">
+      <div class="glass-strong rounded-3xl p-7 sm:p-8 max-w-md w-full text-center space-y-5">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-center text-blue-600">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Chưa có phòng họp đang tham gia</h2>
+          <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">Bạn chưa vào phòng hoặc đã rời phiên họp trước đó. Hãy nhập mã phòng để tham gia hoặc khởi tạo phòng họp mới.</p>
+        </div>
+        <form onsubmit="joinFromEmptyRoom(event)" class="space-y-2.5 text-xs">
+          <input id="empty-room-input" type="text" required placeholder="Nhập mã phòng hoặc dán liên kết mời..." class="glass-input w-full px-3.5 py-2.5 rounded-xl font-mono text-center" />
+          <button type="submit" class="btn-primary w-full py-2.5 rounded-xl font-semibold cursor-pointer">Kiểm tra thiết bị &amp; Vào phòng</button>
+        </form>
+        <div class="pt-3 border-t border-slate-200/60 grid grid-cols-2 gap-2.5 text-xs">
+          <button type="button" onclick="quickCreateFromEmptyRoom()" class="glass-pill py-2.5 px-3 rounded-xl text-blue-700 font-semibold cursor-pointer">+ Tạo phòng mới</button>
+          <button type="button" onclick="go('dash')" class="glass-pill py-2.5 px-3 rounded-xl text-slate-700 font-semibold cursor-pointer">Về Tổng quan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Waiting Approval Screen for Non-Host Participant -->
+    <div id="member-waiting-screen" class="hidden flex-1 flex items-center justify-center p-4">
+      <div class="glass-strong rounded-3xl p-8 max-w-md w-full text-center space-y-4">
+        <div class="w-12 h-12 mx-auto rounded-full border-4 border-blue-600 border-t-transparent animate-spin"></div>
+        <h2 class="text-lg font-bold text-slate-900">Đang chờ Chủ trì phê duyệt...</h2>
+        <p class="text-xs text-slate-500">Yêu cầu tham gia phòng họp của bạn đã được gửi. Màn hình sẽ tự động mở ngay khi được duyệt.</p>
+        <button onclick="leaveRoom(false)" class="glass-pill px-5 py-2 rounded-full text-xs font-semibold text-slate-700 cursor-pointer">Huỷ &amp; Quay lại</button>
+      </div>
+    </div>
+
+    <!-- Active Room Stage -->
+    <div id="room-active-stage" class="hidden flex-1 flex flex-col min-h-0 gap-3">
+      <div class="glass rounded-2xl px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2.5 min-w-0 flex-wrap">
+          <button onclick="editRoomTitle()" id="room-header-title" class="font-bold text-slate-900 truncate hover:text-blue-600 cursor-pointer" title="Bấm để đổi tiêu đề phòng họp (Chủ trì)">Họp rà soát tiến độ dự án</button>
+          <button onclick="copyInviteLink()" class="glass-pill px-2.5 py-1 rounded-full font-mono text-[11px] text-slate-700 flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3 h-3 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span id="room-header-code">meet-da4-2026</span>
+          </button>
+          <span id="room-clock" class="text-slate-500 font-mono tabular-nums">00:00</span>
+          <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 live-dot"></span> Trực tuyến • Ổn định
+          </span>
+          <span id="rec-badge" class="hidden px-2.5 py-0.5 rounded-full bg-red-500/15 border border-red-400/40 text-red-600 text-[11px] font-bold items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse inline-block"></span> REC
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button onclick="openNotesModal()" class="glass-pill px-2.5 py-1 rounded-full text-slate-700 font-medium cursor-pointer">Biên bản &amp; Ghi chú</button>
+          <div id="host-controls-bar" class="flex items-center gap-1.5 flex-wrap">
+            <button onclick="simulateGuestJoin()" class="glass-pill px-2.5 py-1 rounded-full text-slate-700 font-medium cursor-pointer">+ Khách chờ</button>
+            <button onclick="toggleApprovalSetting()" id="approval-btn" class="px-2.5 py-1 rounded-full bg-blue-600/12 border border-blue-400/30 text-blue-700 font-semibold cursor-pointer">Phòng chờ: Bật</button>
+            <button onclick="toggleLock()" id="lock-btn" class="glass-pill px-2.5 py-1 rounded-full text-slate-700 font-medium cursor-pointer">Phòng mở</button>
+          </div>
+          <button onclick="toggleFullscreen()" class="glass-pill w-7 h-7 rounded-full flex items-center justify-center text-slate-600 cursor-pointer" title="Toàn màn hình">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="wait-queue" class="hidden glass-strong rounded-2xl px-4 py-2.5 border-amber-300/80 space-y-2 text-xs"></div>
+
+      <div class="flex-1 flex flex-col lg:flex-row gap-3.5 min-h-0 relative overflow-hidden">
+        <div id="reactions" class="pointer-events-none fixed bottom-28 left-1/2 -translate-x-1/2 z-40 flex gap-3"></div>
+
+        <div id="caption-bar" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-30 max-w-xl w-[90%] px-4 py-2 rounded-2xl text-center text-xs text-slate-800 font-medium">
+          <span class="text-[10px] uppercase font-bold text-blue-600 mr-2">CC Trực tiếp</span>
+          <span id="caption-text">Đang lắng nghe giọng nói tiếng Việt...</span>
+        </div>
+
+        <div class="flex-1 flex flex-col gap-3 min-w-0 min-h-0">
+          <div id="spotlight-box" class="hidden flex-[3] min-h-[240px] glass rounded-3xl overflow-hidden relative flex items-center justify-center">
+            <video id="spotlight-video" autoplay muted playsinline class="hidden w-full h-full object-contain bg-slate-950/90"></video>
+            <div id="spotlight-mock" class="text-center p-6 space-y-2">
+              <span id="spotlight-badge" class="px-3 py-1 rounded-full bg-blue-600/10 text-blue-700 text-xs font-semibold">Đang trình chiếu màn hình</span>
+              <h3 id="spotlight-heading" class="text-lg font-bold text-slate-900">Trình chiếu trực tuyến NovaMeet</h3>
+              <p class="text-xs text-slate-500 max-w-md mx-auto">Chế độ trình chiếu Spotlight rõ nét phục vụ thuyết trình và làm việc nhóm.</p>
+            </div>
+            <button onclick="clearSpotlight()" class="absolute top-3 right-3 glass-strong px-3 py-1.5 rounded-full text-slate-800 hover:bg-red-600 hover:text-white text-xs font-semibold cursor-pointer transition">
+              Dừng tiêu điểm
+            </button>
+          </div>
+
+          <div id="video-grid" class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 min-h-0"></div>
+        </div>
+
+        <aside id="room-sidebar" class="w-full lg:w-80 glass rounded-3xl flex flex-col overflow-hidden shrink-0">
+          <div class="grid grid-cols-3 border-b border-white/60 text-[11px] font-semibold bg-white/30">
+            <button onclick="switchSideTab('chat')" id="s-chat" class="py-3 border-b-2 border-blue-600 text-blue-600 cursor-pointer transition">
+              Chat (<span id="chat-count">0</span>)
+            </button>
+            <button onclick="switchSideTab('mem')" id="s-mem" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-900 cursor-pointer transition">
+              Thành viên (<span id="mem-count">1</span>)
+            </button>
+            <button onclick="switchSideTab('poll')" id="s-poll" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-900 cursor-pointer transition">
+              Bình chọn
+            </button>
+          </div>
+
+          <div id="p-chat" class="flex-1 flex flex-col min-h-[260px]">
+            <div class="px-3.5 py-2 border-b border-white/50 flex items-center justify-between text-[11px] text-slate-500">
+              <span>Trao đổi trực tiếp</span>
+              <button onclick="downloadChatTxt()" class="text-blue-600 font-semibold hover:underline cursor-pointer">Tải biên bản .txt</button>
+            </div>
+            <div id="chat-list" class="flex-1 p-3 space-y-2.5 overflow-y-auto text-xs max-h-[390px]"></div>
+            <form onsubmit="sendMsg(event)" class="p-2.5 border-t border-white/60 flex gap-2">
+              <input id="msg-in" placeholder="Nhập tin nhắn..." class="glass-input flex-1 min-w-0 px-3 py-1.5 rounded-xl text-xs" />
+              <button type="submit" class="btn-primary px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">Gửi</button>
+            </form>
+          </div>
+
+          <div id="p-mem" class="hidden flex-1 flex flex-col min-h-[260px] p-3 space-y-2.5 text-xs">
+            <div class="flex gap-2">
+              <input id="mem-search" oninput="renderMemberSidebar()" placeholder="Tìm thành viên..." class="glass-input flex-1 min-w-0 px-2.5 py-1.5 rounded-xl text-xs" />
+              <button id="mute-all-btn" onclick="muteAllMembers()" class="glass-pill px-2.5 py-1.5 rounded-xl text-slate-700 font-semibold shrink-0 cursor-pointer">Tắt mic tất cả</button>
+            </div>
+            <div id="mem-list" class="flex-1 space-y-2 overflow-y-auto max-h-[360px]"></div>
+          </div>
+
+          <div id="p-poll" class="hidden flex-1 flex flex-col min-h-[260px] p-3 space-y-3 text-xs overflow-y-auto max-h-[420px]">
+            <div id="polls-container" class="space-y-3"></div>
+            <form onsubmit="createPoll(event)" class="p-3 rounded-2xl bg-white/50 border border-white/80 space-y-2">
+              <div class="font-bold text-slate-800">Tạo bình chọn mới</div>
+              <input id="poll-q" required placeholder="Nhập câu hỏi bình chọn..." class="glass-input w-full px-2.5 py-1.5 rounded-xl text-xs" />
+              <input id="poll-o1" required placeholder="Nhập phương án 1..." class="glass-input w-full px-2.5 py-1.5 rounded-xl text-xs" />
+              <input id="poll-o2" required placeholder="Nhập phương án 2..." class="glass-input w-full px-2.5 py-1.5 rounded-xl text-xs" />
+              <input id="poll-o3" placeholder="Phương án 3 (không bắt buộc)..." class="glass-input w-full px-2.5 py-1.5 rounded-xl text-xs" />
+              <button type="submit" class="w-full py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer">Đăng bình chọn</button>
+            </form>
+          </div>
+        </aside>
+      </div>
+
+      <!-- FLOATING LIQUID GLASS CONTROL DOCK -->
+      <div class="flex justify-center pt-1 sticky bottom-2 z-20">
+        <div class="glass-dock rounded-full px-3 py-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 relative">
+          <button onclick="toggleMic()" id="b-mic" class="glass-pill h-10 px-3.5 rounded-full text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer" title="Micro (M)">
+            <span id="b-mic-icon"></span><span id="b-mic-txt">Micro</span>
+          </button>
+          <button onclick="toggleCam()" id="b-cam" class="glass-pill h-10 px-3.5 rounded-full text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer" title="Camera (V)">
+            <span id="b-cam-icon"></span><span id="b-cam-txt">Camera</span>
+          </button>
+          <button onclick="startScreenShare()" id="b-share" class="glass-pill h-10 px-3.5 rounded-full text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            <span class="hidden sm:inline">Trình chiếu</span>
+          </button>
+          <button onclick="toggleCaptions()" id="b-cc" class="glass-pill h-10 px-3 rounded-full text-slate-800 text-xs font-bold cursor-pointer">CC</button>
+          <button onclick="openWhiteboard()" class="glass-pill h-10 px-3 rounded-full text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+            <span class="hidden md:inline">Bảng trắng</span>
+          </button>
+          <button onclick="toggleRecording()" id="b-rec" class="glass-pill h-10 px-3 rounded-full text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span><span id="b-rec-txt" class="hidden md:inline">Ghi hình</span>
+          </button>
+          <button onclick="toggleMyHand()" id="b-hand" class="glass-pill h-10 px-3 rounded-full text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"/></svg>
+          </button>
+
+          <div class="relative">
+            <button onclick="toggleReactionPicker(event)" class="glass-pill h-10 w-10 rounded-full flex items-center justify-center text-slate-700 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </button>
+            <div id="reaction-picker" class="hidden modal-pop absolute bottom-13 left-1/2 -translate-x-1/2 rounded-full px-2 py-1.5 flex items-center gap-1">
+              <button onclick="sendReaction('👏','Vỗ tay')" class="w-9 h-9 rounded-full hover:bg-white/80 text-lg cursor-pointer transition hover:scale-125">👏</button>
+              <button onclick="sendReaction('👍','Đồng ý')" class="w-9 h-9 rounded-full hover:bg-white/80 text-lg cursor-pointer transition hover:scale-125">👍</button>
+              <button onclick="sendReaction('❤️','Tuyệt vời')" class="w-9 h-9 rounded-full hover:bg-white/80 text-lg cursor-pointer transition hover:scale-125">❤️</button>
+              <button onclick="sendReaction('🎉','Chúc mừng')" class="w-9 h-9 rounded-full hover:bg-white/80 text-lg cursor-pointer transition hover:scale-125">🎉</button>
+              <button onclick="sendReaction('💡','Ý tưởng hay')" class="w-9 h-9 rounded-full hover:bg-white/80 text-lg cursor-pointer transition hover:scale-125">💡</button>
+            </div>
+          </div>
+
+          <button onclick="openDeviceModal()" class="glass-pill h-10 w-10 rounded-full flex items-center justify-center text-slate-700 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </button>
+
+          <button onclick="toggleSidebar()" class="relative glass-pill h-10 px-3 rounded-full text-slate-700 text-xs font-semibold cursor-pointer">
+            Bảng bên
+            <span id="unread-badge" class="hidden absolute -top-1 -right-1 w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+          <div class="w-px h-6 bg-slate-300/60 mx-0.5 hidden sm:block"></div>
+          <button onclick="leaveRoom(false)" class="h-10 px-4 rounded-full bg-gradient-to-r from-red-500 to-rose-600 hover:opacity-95 text-white text-xs font-semibold shadow-md shadow-red-500/25 cursor-pointer transition">Rời phòng</button>
+          <button id="end-all-btn" onclick="leaveRoom(true)" class="h-10 px-3 rounded-full bg-red-500/10 hover:bg-red-500/20 border border-red-300/60 text-red-700 text-xs font-semibold cursor-pointer transition">Kết thúc</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODALS -->
+  <div id="modal-account" onclick="if(event.target===this) closeAccountModal()" class="hidden modal-backdrop fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-pop glass-strong w-full max-w-xl rounded-3xl overflow-hidden text-xs sm:text-sm">
+      <div class="px-6 py-4 border-b border-white/60 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base text-slate-900">Trung tâm Tài khoản</h3>
+          <p class="text-[11px] text-slate-500">Đồng bộ trực tiếp với CSDL SQLite Local</p>
+        </div>
+        <button onclick="closeAccountModal()" class="glass-pill w-8 h-8 rounded-full text-slate-600 cursor-pointer">✕</button>
+      </div>
+      <div class="flex border-b border-white/60 px-6 gap-5 text-xs font-semibold bg-white/30">
+        <button onclick="switchAccountTab('profile')" id="atab-profile" class="py-3 border-b-2 border-blue-600 text-blue-600 cursor-pointer">Hồ sơ</button>
+        <button onclick="switchAccountTab('security')" id="atab-security" class="py-3 border-b-2 border-transparent text-slate-500 cursor-pointer">Bảo mật &amp; Phiên</button>
+        <button onclick="switchAccountTab('switch')" id="atab-switch" class="py-3 border-b-2 border-transparent text-slate-500 cursor-pointer">Chuyển tài khoản</button>
+      </div>
+      <div id="apanel-profile" class="p-6 space-y-4">
+        <div class="flex items-center gap-4">
+          <div id="prof-preview-av" class="w-16 h-16 rounded-full bg-blue-600 text-white text-xl font-bold flex items-center justify-center overflow-hidden bg-cover bg-center shrink-0 shadow-md">NM</div>
+          <div class="space-y-2">
+            <div class="flex flex-wrap gap-2">
+              <label class="glass-pill px-3 py-1.5 rounded-xl text-blue-700 font-semibold text-xs cursor-pointer">
+                Tải ảnh đại diện<input type="file" accept="image/*" onchange="handleAvatarUpload(event)" class="hidden" />
+              </label>
+              <button type="button" onclick="removeAvatarImage()" class="glass-pill px-3 py-1.5 rounded-xl text-slate-600 text-xs cursor-pointer">Xoá ảnh</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-500">Màu nền:</span>
+              <button type="button" onclick="pickColor('#2563eb')" class="w-5 h-5 rounded-full bg-blue-600 cursor-pointer"></button>
+              <button type="button" onclick="pickColor('#0284c7')" class="w-5 h-5 rounded-full bg-sky-600 cursor-pointer"></button>
+              <button type="button" onclick="pickColor('#059669')" class="w-5 h-5 rounded-full bg-emerald-600 cursor-pointer"></button>
+              <button type="button" onclick="pickColor('#7c3aed')" class="w-5 h-5 rounded-full bg-violet-600 cursor-pointer"></button>
+              <button type="button" onclick="pickColor('#334155')" class="w-5 h-5 rounded-full bg-slate-700 cursor-pointer"></button>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div><label class="block text-slate-600 font-medium mb-1">Họ và tên</label><input id="prof-name" placeholder="Nhập họ và tên" class="glass-input w-full px-3 py-2 rounded-xl" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1">Mã định danh</label><input id="prof-mssv" placeholder="Nhập mã số cá nhân" class="glass-input w-full px-3 py-2 rounded-xl" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1">Đơn vị / Nhóm</label><input id="prof-dept" placeholder="Nhập phòng ban hoặc lớp" class="glass-input w-full px-3 py-2 rounded-xl" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1">Chức danh</label><input id="prof-title" placeholder="Nhập chức danh" class="glass-input w-full px-3 py-2 rounded-xl" /></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeAccountModal()" class="glass-pill px-4 py-2 rounded-xl text-xs font-medium cursor-pointer">Huỷ</button>
+          <button onclick="saveProfile()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">Lưu hồ sơ</button>
+        </div>
+      </div>
+      <div id="apanel-security" class="hidden p-6 space-y-4 text-xs">
+        <div class="space-y-2.5">
+          <div class="font-bold text-slate-800">Đổi mật khẩu</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <input id="sec-old-pw" type="password" placeholder="Nhập mật khẩu hiện tại" class="glass-input px-3 py-2 rounded-xl" />
+            <input id="sec-new-pw" oninput="checkPwStrength(this.value)" type="password" placeholder="Nhập mật khẩu mới" class="glass-input px-3 py-2 rounded-xl" />
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="flex-1 h-1.5 rounded-full bg-white/70 overflow-hidden"><div id="pw-bar" style="width:0%" class="h-full bg-slate-300 transition-all"></div></div>
+            <span id="pw-label" class="text-[11px] text-slate-500">Chưa nhập</span>
+            <button onclick="savePassword()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white font-semibold cursor-pointer">Cập nhật</button>
+          </div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-white/50 border border-white/80 flex items-center justify-between">
+          <div><div class="font-bold text-slate-800">Xác thực 2 lớp (2FA)</div><div class="text-[11px] text-slate-500">Bảo vệ tài khoản bằng mã OTP</div></div>
+          <input id="sec-2fa" type="checkbox" onchange="toggle2FA(this.checked)" class="w-4 h-4 accent-blue-600 cursor-pointer" />
+        </div>
+        <div class="space-y-2">
+          <div class="flex justify-between"><span class="font-bold text-slate-800">Phiên đăng nhập</span><button onclick="revokeOtherSessions()" class="text-red-600 font-semibold cursor-pointer">Đăng xuất thiết bị khác</button></div>
+          <div id="sessions-list" class="space-y-1.5"></div>
+        </div>
+      </div>
+      <div id="apanel-switch" class="hidden p-6 space-y-3 text-xs">
+        <p class="text-[11px] text-slate-500">Chỉ hiển thị các tài khoản bạn đã xác thực mật khẩu trên trình duyệt này.</p>
+        <div id="accounts-list" class="space-y-2"></div>
+        <button onclick="switchToAnotherLogin()" class="glass-pill w-full py-2.5 rounded-xl text-blue-700 font-semibold cursor-pointer">+ Đăng nhập thêm tài khoản khác</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-schedule" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden modal-backdrop fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <form onsubmit="saveSchedule(event)" class="modal-pop glass-strong w-full max-w-md rounded-3xl p-6 space-y-4 text-xs">
+      <div class="flex justify-between items-center border-b border-white/60 pb-3">
+        <h3 class="font-bold text-base text-slate-900">Lên lịch cuộc họp mới</h3>
+        <button type="button" onclick="document.getElementById('modal-schedule').classList.add('hidden')" class="glass-pill w-7 h-7 rounded-full cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div><label class="block text-slate-600 font-medium mb-1">Chủ đề cuộc họp</label><input id="sc-title" required placeholder="Nhập chủ đề cuộc họp" class="glass-input w-full px-3 py-2 rounded-xl" /></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-slate-600 font-medium mb-1">Ngày họp</label><input id="sc-date" type="date" required class="glass-input w-full px-3 py-2 rounded-xl" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1">Giờ bắt đầu</label><input id="sc-time" type="time" value="09:00" required class="glass-input w-full px-3 py-2 rounded-xl" /></div>
+        </div>
+        <div><label class="block text-slate-600 font-medium mb-1">Email khách mời</label><input id="sc-guests" placeholder="Nhập email, cách nhau bằng dấu phẩy" class="glass-input w-full px-3 py-2 rounded-xl" /></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="document.getElementById('modal-schedule').classList.add('hidden')" class="glass-pill px-4 py-2 rounded-xl cursor-pointer">Huỷ</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-semibold cursor-pointer">Lưu lịch họp</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="modal-notes" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden modal-backdrop fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-pop glass-strong w-full max-w-lg rounded-3xl p-6 space-y-4 text-xs">
+      <div class="flex justify-between items-center border-b border-white/60 pb-3">
+        <div>
+          <h3 class="font-bold text-base text-slate-900">Biên bản &amp; Ghi chú cuộc họp</h3>
+          <p class="text-[11px] text-slate-500">Tự động lưu vào bảng rooms trong SQLite</p>
+        </div>
+        <button onclick="document.getElementById('modal-notes').classList.add('hidden')" class="glass-pill w-7 h-7 rounded-full cursor-pointer">✕</button>
+      </div>
+      <textarea id="meeting-notes-area" oninput="saveMeetingNotes()" rows="8" placeholder="Nhập nội dung thảo luận, phân công công việc..." class="glass-input w-full p-3.5 rounded-2xl text-xs leading-relaxed"></textarea>
+      <div class="flex justify-between items-center">
+        <span class="text-[11px] text-emerald-700 font-medium">Tự động lưu vào SQLite</span>
+        <button onclick="exportFullMinutes()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer">Xuất Biên bản (.md)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-wb" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden modal-backdrop fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-pop glass-strong w-full max-w-4xl rounded-3xl overflow-hidden flex flex-col">
+      <div class="px-5 py-3 border-b border-white/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="font-bold text-sm text-slate-900">Bảng trắng cộng tác</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="setWbTool('#2563eb', 3)" class="w-5 h-5 rounded-full bg-blue-600 cursor-pointer" title="Xanh dương"></button>
+          <button onclick="setWbTool('#059669', 3)" class="w-5 h-5 rounded-full bg-emerald-600 cursor-pointer" title="Xanh lá"></button>
+          <button onclick="setWbTool('#dc2626', 3)" class="w-5 h-5 rounded-full bg-red-600 cursor-pointer" title="Đỏ"></button>
+          <button onclick="setWbTool('#d97706', 3)" class="w-5 h-5 rounded-full bg-amber-600 cursor-pointer" title="Vàng"></button>
+          <button onclick="setWbTool('#0f172a', 3)" class="w-5 h-5 rounded-full bg-slate-900 cursor-pointer" title="Đen"></button>
+          <button onclick="setWbTool('#ffffff', 18)" class="glass-pill px-2.5 py-1 rounded-lg cursor-pointer" title="Tẩy nét vẽ">Tẩy</button>
+          <select onchange="setWbWidth(this.value)" class="glass-input px-2 py-1 rounded-lg">
+            <option value="3">Nét vừa</option>
+            <option value="1.5">Nét mảnh</option>
+            <option value="7">Nét đậm</option>
+          </select>
+          <button onclick="clearWhiteboard()" class="glass-pill px-2.5 py-1 rounded-lg cursor-pointer">Xoá bảng</button>
+          <button onclick="saveWhiteboardPng()" class="px-3 py-1 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer">Lưu PNG</button>
+          <button onclick="document.getElementById('modal-wb').classList.add('hidden')" class="glass-pill w-7 h-7 rounded-full cursor-pointer">✕</button>
+        </div>
+      </div>
+      <div class="p-3">
+        <canvas id="wb-canvas" width="920" height="460" class="w-full aspect-[2/1] bg-white rounded-2xl border border-white shadow-inner cursor-crosshair touch-none"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-dev" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden modal-backdrop fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-pop glass-strong w-full max-w-md rounded-3xl p-5 space-y-4 text-xs">
+      <div class="flex items-center justify-between border-b border-white/60 pb-3">
+        <h3 class="font-bold text-sm text-slate-900">Thiết bị &amp; Hiệu ứng Camera</h3>
+        <button onclick="document.getElementById('modal-dev').classList.add('hidden')" class="glass-pill w-7 h-7 rounded-full cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div><label class="block text-slate-600 font-medium mb-1">Micro đầu vào</label><select id="m-sel-mic" onchange="syncModalDevice('audio')" class="glass-input w-full px-3 py-2 rounded-xl"></select></div>
+        <div>
+          <div class="flex justify-between text-slate-500 mb-1"><span>Âm lượng thu</span><span id="m-mic-pct" class="font-mono">0%</span></div>
+          <div class="h-2 rounded-full bg-white/70 overflow-hidden"><div id="m-mic-bar" style="width:0%" class="h-full bg-emerald-500 transition-all duration-75"></div></div>
+        </div>
+        <div><label class="block text-slate-600 font-medium mb-1">Camera</label><select id="m-sel-cam" onchange="syncModalDevice('video')" class="glass-input w-full px-3 py-2 rounded-xl"></select></div>
+        <div>
+          <label class="block text-slate-600 font-medium mb-1">Hiệu ứng Camera</label>
+          <select id="m-opt-fx" onchange="setCameraEffect(this.value)" class="glass-input w-full px-3 py-2 rounded-xl">
+            <option value="fx-none">Tự nhiên</option>
+            <option value="fx-blur">Làm mờ hậu cảnh</option>
+            <option value="fx-studio">Ánh sáng Studio</option>
+            <option value="fx-warm">Tông ấm công sở</option>
+            <option value="fx-mono">Đen trắng cổ điển</option>
+          </select>
+        </div>
+        <div class="flex justify-between pt-2 border-t border-white/60">
+          <button onclick="testSpeakerTone()" class="glass-pill px-3 py-1.5 rounded-xl font-semibold cursor-pointer">Kiểm tra Loa</button>
+          <button onclick="document.getElementById('modal-dev').classList.add('hidden')" class="px-4 py-1.5 rounded-xl bg-blue-600 text-white font-semibold cursor-pointer">Hoàn tất</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-hist" onclick="this.classList.add('hidden')" class="hidden modal-backdrop fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-pop glass-strong w-full max-w-md rounded-3xl p-6 space-y-4 text-xs">
+      <h3 id="mh-title" class="font-bold text-base text-slate-900"></h3>
+      <div id="mh-meta" class="space-y-1 text-slate-600"></div>
+      <div><div class="font-semibold text-slate-800 mb-2">Thành viên tham dự:</div><div id="mh-members" class="flex flex-wrap gap-1.5"></div></div>
+      <div class="text-right"><button onclick="document.getElementById('modal-hist').classList.add('hidden')" class="px-4 py-1.5 rounded-xl bg-blue-600 text-white font-semibold cursor-pointer">Đóng</button></div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
